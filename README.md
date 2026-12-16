@@ -1,45 +1,32 @@
-# ECHO SHIFT
+# Echo Shift
 
-**Play now:** https://www.popdo.xyz/
+[Play on www.popdo.xyz](https://www.popdo.xyz/)
 
-A free, offline-first 5 × 5 puzzle game. The bright mote follows your current input; the cyan echo repeats the same direction **exactly two turns later**, from its own location. Get both to their matching exits.
+A free solo puzzle. Move the circle now. The diamond repeats the same direction two inputs later from its own square. Walls and edges stop pieces independently, but blocked attempts still count. Both pieces must finish on their matching outlines together.
 
-## Game modes
+## Playing
 
-- **Learn:** six short lessons, resuming at the next uncompleted lesson.
-- **Journey:** 30 levels with selectable unlocked stages and saved personal bests.
-- **Daily Shift:** a reproducible puzzle based on the device's local date.
-- **Flow:** continuously cycle levels and chase your longest run.
+- Use arrows, WASD, swipes or the on-screen pad. Z undoes one turn, R restarts and Escape returns to modes. Hint finds a next move from your current position.
+- Learn teaches the first six Journey puzzles. Journey contains 30 fixed boards. Par is the verified minimum, from three to seventeen moves.
+- Daily Shift uses the local calendar date at the start of the puzzle. Pack 02 rotates through the 24 post-tutorial boards. The result records the fewest moves for that date.
+- Flow cycles through those 24 boards in increasing difficulty. Leave to pause, or choose End run to start a new one.
+- Sound, motion, haptics and palettes are in Settings. Two palettes unlock after 6 and 15 unique clears.
 
-## Controls
+## Storage and offline use
 
-- Desktop: arrow keys or WASD; Z undo; R restart.
-- Mobile: swipe the board or use the visible directional pad.
-- Undo and restart are always available before completion.
-- Settings: sound, haptics and motion.
-- Local progress and scores save to this browser; no login or analytics.
+No accounts, analytics or game server. Local storage holds settings, clears, move totals, per-board and daily bests, and one recent puzzle per mode (up to 4,096 inputs). Storage failures switch to session-only play. Version one unlocks, settings and totals migrate. Old layout scores remain in the legacy key and are not compared against the new boards. Reset clears both versions.
 
-## Gameplay contract
+Wait for **Offline ready** before disconnecting. Use the browser install command, or Share → Add to Home Screen on iOS. A new service worker waits for previous game tabs to close. When shipping changes to cached files, update the cache version in sw.js and keep its asset list consistent with index.html.
 
-For each player input at turn `t`:
-1. The player attempts to move immediately.
-2. The echo attempts the input from `t-2`, or remains stationary for the first two turns.
-3. Both movement attempts obey board limits and walls independently.
-4. Even a blocked input advances the queue.
-5. Completion requires the player and echo simultaneously on their designated exits.
+## Run and test
 
-## Run locally
+Serve the repository with `python3 -m http.server 8000`, then open http://localhost:8000/. This static site uses native browser modules and has no build step or runtime dependencies.
 
-Serve the repository as static files with a local HTTP server, e.g. `python3 -m http.server 8000`. Open http://localhost:8000/. No build or external API keys are necessary.
+Run `node --test tests/*.test.mjs` with Node 22 or newer. Chrome is required for the browser test in CI. Locally it skips when neither google-chrome nor chromium is on PATH. Set CHROME_BIN to select another executable.
 
-## Deployment and SEO
+- engine.mjs implements the pure reducer and breadth-first solver.
+- levels.mjs defines the boards, lesson cues, known solutions and sequencing.
+- progress.mjs validates stored records and restores timelines.
+- tests/browser.test.mjs drives real Chrome through a private debugging pipe against a loopback server and exercises touch, keyboard, progression and offline reload.
 
-- Production: `www.popdo.xyz` (canonical).
-- Hosting: Vercel, project `echo-shift`, team `kankar`, GitHub `main`.
-- `robots.txt`, `sitemap.xml`, metadata, Open Graph, PNG social art and VideoGame JSON-LD are present.
-- See [SEO.md](SEO.md) for Google/Bing Search Console submission and further launch steps.
-- See [PLAN.md](PLAN.md) and [AGENTS.md](AGENTS.md) for product scope and engineering rules.
-
-## Known next-level quality work
-
-The game is playable today, but puzzle difficulty still needs hands-on tuning and testing across physical mobile devices and screen readers. PWA/offline support should be verified per browser. There is no backend, account, leaderboard, or analytics.
+GitHub main is the production source for the Vercel project echo-shift. See [SEO.md](SEO.md) for indexing steps and [PLAN.md](PLAN.md) for product scope.

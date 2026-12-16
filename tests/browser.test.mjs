@@ -17,7 +17,9 @@ const mime = { '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/c
 test('launch, controls, 30 solves, mode transitions, settings, mobile layout and offline resume',
   {timeout:60000, skip: !chrome && !process.env.GITHUB_ACTIONS && 'Chrome is unavailable'}, async t => {
   assert.ok(chrome,'Install Chrome or set CHROME_BIN');
+  let offline = false;
   const server = createServer(async (req,res) => {
+    if (offline) return res.writeHead(503).end();
     const file = new URL(req.url,'http://localhost').pathname.slice(1) || 'index.html';
     if (!/^[\w.-]+$/.test(file) || !mime[extname(file)]) return res.writeHead(404).end();
     try {
@@ -72,6 +74,12 @@ test('launch, controls, 30 solves, mode transitions, settings, mobile layout and
   const resize = (width,height) => send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
   await send('Page.navigate',{url});
   await wait("document.querySelector('#offline')?.textContent === 'Offline ready'");
+  await click('[data-mode=journey]');
+  assert.equal(await js('levelPicker.querySelectorAll("button:enabled").length'),1);
+  await click('#levelPicker button');
+  await click('#hintBtn');
+  assert.match(await js('levelPrompt.textContent'),/right/);
+  await click('#backBtn');
   await click('#playBtn');
   assert.equal(await js('gameScreen.hidden'),false);
   for(const [w,h] of [[320,568],[375,667],[390,844],[768,1024],[844,390],[1440,900]]) {
@@ -106,7 +114,12 @@ test('launch, controls, 30 solves, mode transitions, settings, mobile layout and
   assert.equal(await js('statSolved.textContent'),'30');
   await click('[data-mode=journey]');
   assert.equal(await js('levelPicker.querySelectorAll("button:enabled").length'),30);
-  await click('#closeLibrary');
+  await click('#levelPicker button');
+  await click('[data-dir=R]');
+  await click('#backBtn');
+  await click('#playBtn');
+  assert.equal(await js('turnCount.textContent'),'1');
+  await click('#backBtn');
   await click('[data-mode=daily]');
   const name = await js('levelTitle.textContent');
   for (const dir of levels.find(l=>l.name===name).solution) await click('[data-dir='+dir+']');
@@ -116,6 +129,7 @@ test('launch, controls, 30 solves, mode transitions, settings, mobile layout and
   await click('[data-dir=R]');
   await click('#backBtn');
   await wait('!!navigator.serviceWorker.controller');
+  offline = true;
   await send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
   await js('document.body.dataset.beforeReload="yes"');
   await send('Page.reload');

@@ -41,7 +41,7 @@ function toast(message) {
 }
 
 function feedback(frequency, ms = 8) {
-  if (save.settings.haptics) navigator.vibrate?.(ms);
+  if (save.settings.haptics) try { navigator.vibrate?.(ms); } catch { /* Optional hardware. */ }
   if (!save.settings.sound) return;
   try {
     audio ??= new (window.AudioContext || window.webkitAudioContext)();
@@ -71,7 +71,8 @@ function renderHome() {
   const today = dateKey();
   const best = save.daily[today];
   const lessonCount = levels.slice(0,6).filter(l => save.solved[l.id]).length;
-  $('#playBtn').firstChild.textContent = (next < 0 ? 'Replay Journey' : next === 0 && !save.paused.learn ?
+  const paused = save.paused.journey;
+  $('#playBtn').firstChild.textContent = (paused?.inputs ? 'Resume shift ' + number(paused.index + 1) : next < 0 ? 'Replay Journey' : next === 0 && !save.paused.learn ?
     'Play first puzzle' : 'Continue shift ' + number(next + 1)) + ' ';
   $('#learnMeta').textContent = lessonCount + ' / 6 lessons';
   $('#journeyMeta').textContent = cleared() + ' / 30 cleared';
@@ -95,7 +96,9 @@ function library() {
     button.setAttribute('aria-label', 'Shift ' + level.id + ', ' + level.name + ', ' +
       (done ? 'completed, best ' + (save.best[level.id] ?? 'unrecorded') : label));
     button.textContent = number(level.id);
-    button.append(document.createElement('small')).textContent = label;
+    const detail = document.createElement('small');
+    detail.textContent = label;
+    button.append(detail);
     button.onclick = () => start('journey', i);
     list.append(button);
   });
@@ -115,7 +118,7 @@ function home(focus = true) {
   $('#toast').textContent = '';
   renderHome();
   window.scrollTo(0,0);
-  if (focus) ($(last ? '[data-mode="' + last + '"]' : '#playBtn')).focus({preventScroll:true});
+  if (focus) $(last ? '[data-mode="' + last + '"]' : '#playBtn').focus();
 }
 
 function drawGrid(container, level) {
@@ -206,7 +209,7 @@ function finish() {
   persist();
   applySettings();
   const graduated = mode === 'learn' && index === 5;
-  const completed = mode === 'journey' && cleared() === levels.length;
+  const completed = mode === 'journey' && index === levels.length - 1 && cleared() === levels.length;
   $('#finishLabel').textContent = graduated ? 'Lessons complete' : completed ? 'Journey complete' :
     mode === 'flow' ? 'Flow · ' + (run + 1) + ' cleared' : mode === 'daily' ? 'Daily · ' + day : 'Shift ' + number(index+1) + ' complete';
   $('#resultTitle').textContent = state.turns === state.level.par ? 'Perfect sync.' : 'In sync.';
@@ -276,6 +279,7 @@ async function share() {
 
 $('#playBtn').onclick = () => {
   const next = firstOpen();
+  if (save.paused.journey?.inputs) return start('journey',save.paused.journey.index);
   start(next >= 0 && next < 6 ? 'learn' : 'journey', Math.max(0,next));
 };
 for (const button of all('[data-mode]')) button.onclick = () => {
@@ -299,7 +303,7 @@ $('#hintBtn').onclick = () => {
 $('#homeBtn').onclick = $('#backBtn').onclick = $('#resultHomeBtn').onclick = () => home();
 result.oncancel = () => home();
 $('#nextBtn').onclick = () => {
-  if (mode === 'daily' || (mode === 'journey' && cleared() === levels.length)) return home();
+  if (mode === 'daily' || (mode === 'journey' && nextIndex() === -1)) return home();
   if (mode === 'flow') return start('flow');
   if (mode === 'learn' && index === 5) return start('journey',6);
   start(mode,nextIndex());
@@ -365,7 +369,6 @@ home(false);
 window.addEventListener('pageshow', () => { if (!mode) renderHome(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !mode) renderHome(); });
 window.addEventListener('beforeinstallprompt', e => {
-  e.preventDefault();
   installPrompt = e;
   $('#install').hidden = false;
 });
