@@ -31,43 +31,107 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-  <link rel="stylesheet" href="/styles.css" />
-  <link rel="stylesheet" href="/motion.css" />
+  <link rel="stylesheet" href="/styles.css?v=4" />
+  <link rel="stylesheet" href="/motion.css?v=4" />
   <title>ECHO SHIFT — Free Offline Echo Puzzle Game | Play Now</title>
 </head>
 <body>
-  <div class="ambient" aria-hidden="true"></div>
-  <div id="app" class="app-shell">
-    <header class="app-header">
-      <button class="brand-button" id="homeBtn" aria-label="Go to home"><span class="brand-mark"><i></i><i></i></span><span>ECHO SHIFT</span></button>
-      <div class="header-actions"><span class="save-state" id="saveState">LOCAL // SAVED</span><button class="icon-button" id="settingsBtn" aria-label="Open settings">⌁</button></div>
+  <div class="app-shell">
+    <header>
+      <button id="homeBtn" aria-label="Echo Shift home"><i class="pair" aria-hidden="true"></i>ECHO SHIFT</button>
+      <div class="header-actions">
+        <span id="saveState" role="status">Local play</span>
+        <button id="settingsBtn" aria-label="Open settings" class="icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>
+        </button>
+      </div>
     </header>
     <main>
-      <section class="screen home-screen active" id="homeScreen" aria-labelledby="homeTitle">
-        <div class="home-hero"><div><p class="kicker">ONE INPUT. TWO TIMELINES.</p><h1 id="homeTitle">Your last move<br><span>comes back.</span></h1><p class="hero-copy">Move now. Your echo repeats what you did two turns ago. Guide both motes home without getting outplayed by your past self.</p></div><div class="hero-orbit" aria-hidden="true"><div class="orbit-grid"></div><div class="orbit-player"></div><div class="orbit-echo"></div><div class="orbit-ring ring-a"></div><div class="orbit-ring ring-b"></div></div></div>
-        <div class="mode-grid" aria-label="Game modes">
-          <button class="mode-card featured" data-mode="learn"><span class="mode-index">01</span><span class="mode-badge">START HERE</span><h2>Learn</h2><p>Six tiny shifts. Understand the delay by playing, not reading.</p><span class="mode-meta" id="learnMeta">0 / 6 cleared</span></button>
-          <button class="mode-card" data-mode="journey"><span class="mode-index">02</span><h2>Journey</h2><p>Thirty verified puzzles that bend the same simple rule.</p><span class="mode-meta" id="journeyMeta">0 / 30 cleared</span></button>
-          <button class="mode-card daily" data-mode="daily"><span class="mode-index">03</span><span class="mode-badge" id="dailyBadge">TODAY</span><h2>Daily Shift</h2><p>Same puzzle for the whole day. No streak guilt. Just a clean solve.</p><span class="mode-meta" id="dailyMeta">unsolved today</span></button>
-          <button class="mode-card" data-mode="flow"><span class="mode-index">04</span><h2>Flow</h2><p>An endless local shuffle. Clear one, immediately get the next.</p><span class="mode-meta" id="flowMeta">best run 0</span></button>
+      <section id="homeScreen" aria-labelledby="homeTitle">
+        <div class="hero">
+          <div class="intro">
+            <p class="kicker"><i></i> TWO-TURN PUZZLE</p>
+            <h1 id="homeTitle">Your last move<br><em>comes back.</em></h1>
+            <p>Move the circle. Two turns later, the diamond repeats your move. Land both on their matching outlines together.</p>
+            <button class="primary" id="playBtn">Play first puzzle <span>→</span></button>
+          </div>
+          <div class="demo" aria-hidden="true">
+            <div class="demo-board" id="demo"></div>
+            <div class="demo-label"><span>YOU <b>→</b></span><i></i><span>ECHO <b>+2</b></span></div>
+          </div>
         </div>
-        <section class="level-library" id="levelLibrary" aria-labelledby="libraryTitle" hidden><div class="library-head"><h2 id="libraryTitle">Journey / Choose a shift</h2><button id="closeLibrary" class="secondary-button" type="button">CLOSE</button></div><p>Replay any unlocked puzzle. Your progress stays on this device.</p><div id="levelPicker" class="level-picker" aria-label="Journey levels"></div></section>
-        <section class="seo-intro" aria-label="How to play ECHO SHIFT"><h2>A free puzzle game about your past moves</h2><p>Play ECHO SHIFT right in your browser. Each arrow moves your bright mote instantly, while your cyan echo follows the direction you chose exactly two turns ago. Guide both to their matching exits through walls and tight spaces. Start with six short lessons, explore 30 Journey puzzles, try a fresh Daily Shift, or play endless Flow. It’s free, solo, no-account and designed to work offline after your first visit.</p><h3>How to play</h3><p>Use arrow keys or WASD on a computer. On a phone, swipe the board or tap the direction pad. Watch the NEXT ECHO indicator to see your past input return. You can undo or restart any time. There is no timer and no streak pressure.</p><h3>Frequently asked questions</h3><details><summary>Is ECHO SHIFT free?</summary><p>Yes. The full browser puzzle game is free to play, with no sign-up required.</p></details><details><summary>Can I play offline?</summary><p>Yes. After your first online visit loads the game, the web app caches its assets for offline play on the same device and browser.</p></details><details><summary>How does the two-turn echo work?</summary><p>Your bright mote follows the input you make now. Your ghost mote repeats the input from two turns earlier, independently from its own position. Both motes must reach their matching exits at the same time.</p></details></section>
-        <div class="home-stats" aria-label="Local player stats"><div><strong id="statSolved">0</strong><span>shifts cleared</span></div><div><strong id="statMoves">0</strong><span>moves played</span></div><div><strong id="statBest">—</strong><span>best solve</span></div></div>
+        <div class="modes">
+          <button data-mode="learn"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="8" cy="23" r="4"/><path d="M8 16V9h17m-6-6 6 6-6 6"/></svg><strong>Learn</strong><span id="learnMeta">6 lessons</span></button>
+          <button data-mode="journey"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 4h9v9H4zM4 19h9v9H4zM19 19h9v9h-9zM23.5 3l5.5 5.5-5.5 5.5L18 8.5z"/></svg><strong>Journey</strong><span id="journeyMeta">30 puzzles</span></button>
+          <button data-mode="daily"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="6" width="24" height="22" rx="4"/><path d="M10 3v6m12-6v6M4 13h24m-17 7 3 3 6-6"/></svg><strong>Daily Shift</strong><span id="dailyMeta">Today's puzzle</span></button>
+          <button data-mode="flow"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 16C-2-9-2 41 16 16S34 41 16 16Z"/></svg><strong>Flow</strong><span id="flowMeta">Endless play</span></button>
+        </div>
+        <section class="library" id="levelLibrary" aria-labelledby="libraryTitle" hidden>
+          <div><h2 id="libraryTitle">Choose a shift</h2><button id="closeLibrary">Close ×</button></div>
+          <p>Clear a shift to unlock the next. Completed shifts show your best moves.</p>
+          <div id="levelPicker"></div>
+        </section>
+        <div class="stats"><span><b id="statSolved">0</b> cleared</span><span><b id="statMoves">0</b> moves</span><span><b id="statBest">0</b> at par</span></div>
+        <section class="guide" aria-label="About Echo Shift">
+          <details><summary>How to play</summary>
+            <p>Swipe on the board, tap the arrows, or use WASD or the arrow keys. The circle moves now. The diamond waits two turns, then repeats your directions from its own position.</p>
+            <p>Walls and edges stop a piece, but even a blocked direction goes into the queue. The two pieces can share a square. Get both onto their own outlines on the same turn.</p>
+            <p>Undo with Z, restart with R, or ask for one move with Hint. Par is the shortest possible solve. There’s no timer or move limit.</p>
+          </details>
+          <details><summary>Which mode should I play?</summary><p>Learn walks you through the first six of 30 Journey puzzles. Daily Shift picks one puzzle for everyone on the same local date. Flow cycles through the 24 post-tutorial puzzles in order. Pause anytime and continue on this device.</p></details>
+          <details><summary>Install &amp; play offline</summary><p>Wait for “Offline ready” below. Use Install in your browser menu, or Share → Add to Home Screen on iPhone or iPad. Your progress lives in this browser. Clearing site data removes it.</p><button id="install" hidden>Install Echo Shift</button></details>
+          <details><summary>Is Echo Shift free?</summary><p>Yes. All puzzles are free, with no ads, account or analytics. Sharing is optional and only includes your puzzle, move count and a link.</p></details>
+        </section>
       </section>
-      <section class="screen game-screen" id="gameScreen" aria-labelledby="levelTitle">
-        <div class="game-topline"><button class="back-button" id="backBtn">← MODES</button><div class="level-heading"><span id="modeLabel">LEARN</span><h1 id="levelTitle">FIRST ECHO</h1></div><div class="turn-chip"><span>TURN</span><strong id="turnCount">0</strong></div></div>
-        <div class="game-layout">
-          <aside class="game-info"><p class="eyebrow" id="levelEyebrow">SHIFT 01 / 30</p><h2 id="levelPrompt">Move the bright mote. Your echo waits two turns.</h2><p id="levelHint">Use arrows, WASD, swipe, or the controls below.</p><div class="echo-queue" aria-label="Echo timing preview"><div><span>2 AGO</span><strong id="queueOlder">·</strong></div><div><span>1 AGO</span><strong id="queueRecent">·</strong></div><div class="next"><span>NEXT ECHO</span><strong id="nextEcho">·</strong></div></div><div class="legend"><span><i class="legend-dot player-dot"></i>you</span><span><i class="legend-dot echo-dot"></i>echo</span><span><i class="legend-exit"></i>exits</span></div></aside>
-          <div class="board-wrap" id="boardWrap"><div id="board" class="board" role="grid" aria-label="Echo Shift game board"></div><div class="completion-flare" id="completionFlare" aria-hidden="true"></div></div>
-          <aside class="game-actions"><div class="move-pad" aria-label="Move controls"><button data-dir="U" aria-label="Move up">↑</button><button data-dir="L" aria-label="Move left">←</button><button data-dir="D" aria-label="Move down">↓</button><button data-dir="R" aria-label="Move right">→</button></div><div class="utility-actions"><button id="undoBtn">↶ Undo</button><button id="restartBtn">↺ Restart</button></div><p class="input-note">WASD · ARROWS · SWIPE · Z UNDO · R RESTART</p></aside>
+      <section id="gameScreen" aria-labelledby="levelTitle" hidden>
+        <div class="game-top">
+          <button id="backBtn">← Modes</button>
+          <div><span class="kicker" id="levelEyebrow"></span><h1 id="levelTitle" tabindex="-1"></h1></div>
+          <div class="turns">Moves <b id="turnCount">0</b></div>
         </div>
+        <div class="play">
+          <div class="info">
+            <div class="legend"><span><i></i>You</span><span><i></i>Echo</span><span id="par"></span></div>
+            <p id="levelPrompt"></p>
+            <div class="queue" aria-hidden="true"><span>Next echo <b id="nextEcho">–</b></span><span>Then <b id="thenEcho">–</b></span></div>
+          </div>
+          <div id="board" class="board" role="img" aria-label="Puzzle board"></div>
+          <div class="actions">
+            <div class="pad" role="group" aria-label="Move circle">
+              <button data-dir="U" aria-label="Move up">↑</button>
+              <button data-dir="L" aria-label="Move left">←</button>
+              <button data-dir="D" aria-label="Move down">↓</button>
+              <button data-dir="R" aria-label="Move right">→</button>
+            </div>
+            <div class="tools"><button id="undoBtn">Undo</button><button id="restartBtn">Restart</button><button id="hintBtn">Hint</button></div>
+            <p class="keys">Arrows / WASD · Z undo · R restart</p>
+            <button id="endRun" hidden>End run</button>
+          </div>
+        </div>
+        <div id="announcement" class="sr" role="status" aria-atomic="true"></div>
       </section>
     </main>
-    <footer class="app-footer"><span>NO ACCOUNT · OFFLINE READY</span><span>YOUR PAST SELF IS THE BOSS FIGHT</span></footer>
+    <footer><span id="offline">Checking offline access…</span><span>Free · No account · No ads</span></footer>
   </div>
-  <div class="modal-backdrop" id="resultModal" hidden><section class="result-card" role="dialog" aria-modal="true" aria-labelledby="resultTitle"><p class="kicker">SHIFT COMPLETE</p><h2 id="resultTitle">Past you finally cooperated.</h2><div class="result-score"><strong id="resultMoves">0</strong><span>MOVES</span></div><p id="resultBest">New personal best.</p><div class="result-actions"><button class="primary-button" id="nextBtn">NEXT SHIFT →</button><button class="secondary-button" id="shareBtn">SHARE RESULT</button><button class="text-button" id="resultHomeBtn">BACK TO MODES</button></div></section></div>
-  <aside class="settings-panel" id="settingsPanel" aria-hidden="true"><div class="settings-head"><div><p class="kicker">SYSTEM</p><h2>Settings</h2></div><button class="icon-button" id="settingsClose" aria-label="Close settings">×</button></div><label class="setting-row"><span><strong>Sound</strong><small>tiny synth feedback</small></span><input id="soundToggle" type="checkbox" checked /></label><label class="setting-row"><span><strong>Motion</strong><small>movement + ambient effects</small></span><input id="motionToggle" type="checkbox" checked /></label><label class="setting-row"><span><strong>Haptics</strong><small>supported mobile devices</small></span><input id="hapticsToggle" type="checkbox" checked /></label><button class="danger-button" id="resetProgressBtn">RESET LOCAL PROGRESS</button><p class="settings-note">Everything lives on this device. No account. No cloud requirement. No analytics by default.</p></aside>
-  <div class="panel-scrim" id="panelScrim" hidden></div><div class="toast" id="toast" role="status" aria-live="polite"></div><script src="/app.js"></script>
+  <dialog id="resultModal" aria-labelledby="resultTitle" aria-describedby="resultBest">
+    <p class="kicker" id="finishLabel"></p><h2 id="resultTitle"></h2>
+    <p id="resultBest"></p>
+    <button class="primary" id="nextBtn" autofocus></button>
+    <div class="row"><button id="replayBtn">Replay</button><button id="shareBtn">Share result</button></div>
+    <textarea id="shareText" aria-label="Copy result" readonly hidden></textarea>
+    <p id="shareStatus" role="status"></p><button id="resultHomeBtn">Back to modes</button>
+  </dialog>
+  <dialog id="settingsPanel" aria-labelledby="settingsTitle">
+    <div class="row"><h2 id="settingsTitle">Settings</h2><button id="settingsClose" class="icon" aria-label="Close settings" autofocus>×</button></div>
+    <label>Sound<input id="soundToggle" type="checkbox"></label>
+    <label>Motion<input id="motionToggle" type="checkbox"></label>
+    <label>Haptics<input id="hapticsToggle" type="checkbox"></label>
+    <label>Palette<select id="palette"><option value="signal">Signal</option><option value="sunset">Sunset · 6 clears</option><option value="ice">Ice · 15 clears</option></select></label>
+    <p>Progress and settings are saved on this device when browser storage is available.</p>
+    <button id="resetProgressBtn">Reset local progress</button>
+  </dialog>
+  <div class="toast" id="toast" role="status"></div>
+  <noscript>Enable JavaScript to play Echo Shift.</noscript>
+  <script type="module" src="/app.js?v=4"></script>
 </body>
 </html>

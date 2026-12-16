@@ -1,54 +1,387 @@
-const $=(s,r=document)=>r.querySelector(s);const $$=(s,r=document)=>[...r.querySelectorAll(s)];
-const DIRS={U:[-1,0],D:[1,0],L:[0,-1],R:[0,1]};const GLYPH={U:'↑',D:'↓',L:'←',R:'→'};const STORE='echo-shift-v1';
-const recipes=[
-'RRDDLLUU','DDRRUULL','RDRDLLUU','DRRDLULU','RRDLLDRU','DDRURULL','RURDDLLU','DRURDLLU','RRDDLUUL','DDRRULLU',
-'RDRRDLUL','DRDDRUUL','RRULDDLU','DDLUURRU','RURDDLUL','DLD RRUUU'.replaceAll(' ',''),'RRDDLLUR','DDRRUULR','RDLDRUUL','DRURDLLL',
-'RRDLDURU','DDRUURDL','RURDLDDL','DLDRRUUU','RRDDULUL','DRRULDDL','RDLURDDL','DRDLURRU','RRDULLDR','DDRLUURR'
-];
-const starts=[[1,1,3,1],[1,2,3,2],[2,1,2,3],[1,3,3,1],[2,2,3,2],[1,1,3,3]];
-const tutorial=[
-['First Echo','Move the bright mote. Your echo waits two turns.','Make any two moves. On move three, watch your first input return.'],
-['Two Timelines','Now plan for where the echo will be, not where it is.','The NEXT ECHO box tells you what your ghost will do after your next input.'],
-['Walls Remember','Walls stop a mote, but the input still enters the echo queue.','A blocked move can be useful: you spend a turn without changing one position.'],
-['Split Thinking','Your input acts on two different positions at two different times.','Think in directions, not paths. Past directions are future consequences.'],
-['Meet the Exits','Bright goes to lime. Echo goes to cyan.','Both must be home at the same time. Reaching one exit early is allowed.'],
-['You Got This','No timer. Undo freely. Find the clean line.','From here, Journey opens up thirty verified shifts.']
-];
-function clamp(n){return Math.max(0,Math.min(4,n))}function posKey(p){return p.join(',')}function same(a,b){return a[0]===b[0]&&a[1]===b[1]}
-function stepPos(pos,dir,walls){const d=DIRS[dir],next=[clamp(pos[0]+d[0]),clamp(pos[1]+d[1])];return walls.has(posKey(next))?pos:next}
-function simulate(startP,startE,seq){let p=[...startP],e=[...startE],q=[],visited=new Set([posKey(p),posKey(e)]);for(const dir of seq){p=stepPos(p,dir,new Set());const ed=q.length>=2?q[q.length-2]:null;if(ed)e=stepPos(e,ed,new Set());q.push(dir);visited.add(posKey(p));visited.add(posKey(e))}return{p,e,visited}}
-function makeLevel(i){const tuple=starts[i%starts.length],startP=[tuple[0],tuple[1]],startE=[tuple[2],tuple[3]],seq=recipes[i%recipes.length].split('');const solved=simulate(startP,startE,seq);const protectedCells=new Set([...solved.visited,posKey(solved.p),posKey(solved.e),posKey(startP),posKey(startE)]);const walls=[];for(let r=0;r<5;r++)for(let c=0;c<5;c++){const key=`${r},${c}`;if(!protectedCells.has(key)&&((r*7+c*11+i*5)%9<2))walls.push([r,c])}return{id:i+1,name:i<6?tutorial[i][0]:['PARALLAX','AFTERIMAGE','GHOST NOTE','PHASE LINE','ECHO CHAMBER','DELAY FIELD'][i%6]+' '+String(i+1).padStart(2,'0'),prompt:i<6?tutorial[i][1]:'Route both motes home. The queue is the puzzle.',hint:i<6?tutorial[i][2]:'Use undo aggressively. Clean solves come from reading the next echo.',startP,startE,exitP:solved.p,exitE:solved.e,walls,solution:seq,par:seq.length}}
-const LEVELS=Array.from({length:30},(_,i)=>makeLevel(i));
-const defaultSave={solved:{},best:{},moves:0,flowBest:0,flowRun:0,dailyDate:'',dailySolved:false,settings:{sound:true,motion:true,haptics:true}};
-let save=loadSave();let mode='learn',levelIndex=0,state=null,audioCtx=null,touchStart=null;
-function loadSave(){try{return{...structuredClone(defaultSave),...JSON.parse(localStorage.getItem(STORE)||'{}'),settings:{...defaultSave.settings,...(JSON.parse(localStorage.getItem(STORE)||'{}').settings||{})}}}catch{return structuredClone(defaultSave)}}
-function persist(){try{localStorage.setItem(STORE,JSON.stringify(save));$('#saveState').textContent='LOCAL // SAVED'}catch{$('#saveState').textContent='SESSION ONLY'}}
-function dateKey(){const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
-function dailyIndex(){return [...dateKey()].reduce((a,c)=>((a*31+c.charCodeAt(0))>>>0),7)%LEVELS.length}
-function levelForMode(){if(mode==='daily')return LEVELS[dailyIndex()];if(mode==='flow')return LEVELS[(levelIndex*7+11)%LEVELS.length];return LEVELS[levelIndex]}
-function freshState(level){return{level,p:[...level.startP],e:[...level.startE],queue:[],turns:0,history:[],complete:false}}
-function snapshot(){return{p:[...state.p],e:[...state.e],queue:[...state.queue],turns:state.turns}}
-function move(dir){if(!state||state.complete||!DIRS[dir])return;state.history.push(snapshot());const walls=new Set(state.level.walls.map(posKey));const oldP=state.p,oldE=state.e;state.p=stepPos(state.p,dir,walls);const ed=state.queue.length>=2?state.queue[state.queue.length-2]:null;if(ed)state.e=stepPos(state.e,ed,walls);state.queue.push(dir);state.turns++;save.moves++;persist();renderGame();feedback(dir,oldP,oldE);if(same(state.p,state.level.exitP)&&same(state.e,state.level.exitE))completeLevel()}
-function undo(){if(!state||!state.history.length||state.complete)return;const prev=state.history.pop();state.p=prev.p;state.e=prev.e;state.queue=prev.queue;state.turns=prev.turns;renderGame();tone(220,.035);haptic(8)}
-function restart(){if(!state||state.complete)return;state=freshState(state.level);renderGame();tone(180,.05);showToast('timeline reset')}
-function feedback(dir,oldP,oldE){const blocked=same(oldP,state.p)&&same(oldE,state.e);if(blocked)$('#board').classList.add('bump');setTimeout(()=>$('#board').classList.remove('bump'),180);tone(blocked?130:300+Object.keys(DIRS).indexOf(dir)*55,.045);haptic(blocked?16:7)}
-function tone(freq,duration){if(!save.settings.sound)return;try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.035,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+duration)}catch{}}
-function haptic(ms){if(save.settings.haptics&&navigator.vibrate)navigator.vibrate(ms)}
-function renderBoard(){const b=$('#board');b.innerHTML='';const wallSet=new Set(state.level.walls.map(posKey));for(let r=0;r<5;r++)for(let c=0;c<5;c++){const cell=document.createElement('div');cell.className='cell';cell.setAttribute('role','gridcell');const p=[r,c],key=posKey(p);const terms=[];if(wallSet.has(key))cell.classList.add('wall');if(same(p,state.level.exitP))cell.classList.add('player-exit');if(same(p,state.level.exitE))cell.classList.add('echo-exit');if(same(p,state.p)&&same(p,state.e)){const m=document.createElement('div');m.className='mote player overlap';m.setAttribute('aria-label','Player and echo overlap');cell.append(m)}else{if(same(p,state.p)){const m=document.createElement('div');m.className='mote player';m.setAttribute('aria-label','Player');cell.append(m)}if(same(p,state.e)){const m=document.createElement('div');m.className='mote echo';m.setAttribute('aria-label','Echo');cell.append(m)}}if(wallSet.has(key))terms.push('wall');if(same(p,state.level.exitP))terms.push('player exit');if(same(p,state.level.exitE))terms.push('echo exit');if(same(p,state.p))terms.push('player');if(same(p,state.e))terms.push('echo');cell.setAttribute('aria-label',`Row ${r+1}, column ${c+1}: ${terms.join(', ')||'empty'}`);b.append(cell)}}
-function renderGame(){if(!state)return;renderBoard();const q=state.queue;$('#turnCount').textContent=state.turns;$('#queueOlder').textContent=q.length>=2?GLYPH[q[q.length-2]]:'·';$('#queueRecent').textContent=q.length>=1?GLYPH[q[q.length-1]]:'·';$('#nextEcho').textContent=q.length>=2?GLYPH[q[q.length-2]]:'·';$('#undoBtn').disabled=!state.history.length;$('#levelTitle').textContent=state.level.name;$('#levelPrompt').textContent=state.level.prompt;$('#levelHint').textContent=state.level.hint;$('#modeLabel').textContent=mode.toUpperCase();$('#levelEyebrow').textContent=mode==='daily'?`DAILY // ${dateKey()}`:mode==='flow'?`FLOW // RUN ${save.flowRun+1}`:`SHIFT ${String(state.level.id).padStart(2,'0')} / ${mode==='learn'?6:30}`}
-function startMode(nextMode,index=0){mode=nextMode;levelIndex=index;if(mode==='daily'){if(save.dailyDate!==dateKey()){save.dailyDate=dateKey();save.dailySolved=false;persist()}}state=freshState(levelForMode());showScreen('game');renderGame()}
-function showScreen(name){closeResult();openSettings(false);$('#levelLibrary').hidden=true;$('#homeScreen').classList.toggle('active',name==='home');$('#gameScreen').classList.toggle('active',name==='game');if(name==='home'){renderHome();state=null}}
-function completeLevel(){state.complete=true;const key=String(state.level.id),prev=save.best[key];save.solved[key]=true;if(!prev||state.turns<prev)save.best[key]=state.turns;if(mode==='daily'){save.dailyDate=dateKey();save.dailySolved=true}if(mode==='flow'){save.flowRun++;save.flowBest=Math.max(save.flowBest,save.flowRun)}persist();renderHome();$('#completionFlare').classList.add('show');setTimeout(()=>$('#completionFlare').classList.remove('show'),800);tone(660,.12);setTimeout(()=>tone(880,.14),90);haptic([20,40,20]);$('#resultMoves').textContent=state.turns;$('#resultBest').textContent=!prev||state.turns<prev?'New personal best.':`Best: ${prev} moves · Par line: ${state.level.par}`;$('#resultTitle').textContent=['Past you finally cooperated.','Timeline synchronized.','Clean echo. No notes.','Future you says thanks.'][state.level.id%4];$('#nextBtn').textContent=mode==='daily'?'BACK TO MODES':mode==='flow'?'KEEP FLOWING →':'NEXT SHIFT →';$('#resultModal').hidden=false}
-function nextLevel(){closeResult();if(mode==='daily'){showScreen('home');return}if(mode==='learn'){levelIndex=(levelIndex+1)%6}else if(mode==='journey'){levelIndex=(levelIndex+1)%30}else if(mode==='flow'){levelIndex++}state=freshState(levelForMode());renderGame()}
-function closeResult(){$('#resultModal').hidden=true}
-function renderLevelPicker(){const box=$('#levelPicker');box.innerHTML='';const unlocked=LEVELS.findIndex(l=>!save.solved[l.id]);const cap=unlocked<0?29:unlocked;LEVELS.forEach((l,i)=>{const b=document.createElement('button');b.type='button';b.className='level-tile';b.disabled=i>cap&&!save.solved[l.id];b.setAttribute('aria-label',`Level ${i+1}: ${l.name}, ${save.solved[l.id]?'completed':i<=cap?'unlocked':'locked'}`);b.innerHTML=`<span>${String(i+1).padStart(2,'0')}</span><strong>${save.solved[l.id]?'✓':i<=cap?'↗':'·'}</strong>`;if(save.solved[l.id])b.classList.add('cleared');b.addEventListener('click',()=>startMode('journey',i));box.append(b)})}
-function renderHome(){renderLevelPicker();const solved=Object.keys(save.solved).length,learn=LEVELS.slice(0,6).filter(l=>save.solved[l.id]).length;$('#learnMeta').textContent=`${learn} / 6 cleared`;$('#journeyMeta').textContent=`${solved} / 30 cleared`;$('#dailyMeta').textContent=save.dailyDate===dateKey()&&save.dailySolved?'cleared today':'unsolved today';$('#flowMeta').textContent=`best run ${save.flowBest}`;$('#statSolved').textContent=solved;$('#statMoves').textContent=save.moves;const bests=Object.values(save.best);$('#statBest').textContent=bests.length?Math.min(...bests):'—';$('#dailyBadge').textContent=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric'}).format(new Date()).toUpperCase()}
-function showToast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(window.__toast);window.__toast=setTimeout(()=>t.classList.remove('show'),1500)}
-async function shareResult(){const text=`ECHO SHIFT ${mode==='daily'?dateKey():'#'+state.level.id}\n${'■'.repeat(Math.min(10,state.turns))}${state.turns>10?'…':''}\n${state.turns} moves · your last move comes back.`;try{if(navigator.share)await navigator.share({title:'ECHO SHIFT',text,url:'https://www.popdo.xyz/'});else{await navigator.clipboard.writeText(text);showToast('result copied')}}catch{}}
-function applySettings(){document.body.classList.toggle('motion-off',!save.settings.motion);$('#soundToggle').checked=save.settings.sound;$('#motionToggle').checked=save.settings.motion;$('#hapticsToggle').checked=save.settings.haptics}
-function openSettings(open=true){$('#settingsPanel').classList.toggle('open',open);$('#settingsPanel').setAttribute('aria-hidden',String(!open));$('#panelScrim').hidden=!open}
-$('.mode-card').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.mode==='journey'){$('#levelLibrary').hidden=false;renderLevelPicker();$('#levelLibrary').scrollIntoView({behavior:save.settings.motion?'smooth':'instant',block:'start'})}else if(b.dataset.mode==='learn'){const next=LEVELS.slice(0,6).findIndex(l=>!save.solved[l.id]);startMode('learn',next<0?0:next)}else startMode(b.dataset.mode,0)}));$('#closeLibrary').addEventListener('click',()=>{$('#levelLibrary').hidden=true});$$('[data-dir]').forEach(b=>b.addEventListener('click',()=>move(b.dataset.dir)));$('#undoBtn').addEventListener('click',undo);$('#restartBtn').addEventListener('click',restart);$('#backBtn').addEventListener('click',()=>{if(mode==='flow'){save.flowRun=0;persist()}showScreen('home')});$('#homeBtn').addEventListener('click',()=>showScreen('home'));$('#nextBtn').addEventListener('click',nextLevel);$('#shareBtn').addEventListener('click',shareResult);$('#resultHomeBtn').addEventListener('click',()=>{closeResult();showScreen('home')});$('#settingsBtn').addEventListener('click',()=>openSettings(true));$('#settingsClose').addEventListener('click',()=>openSettings(false));$('#panelScrim').addEventListener('click',()=>openSettings(false));
-[['soundToggle','sound'],['motionToggle','motion'],['hapticsToggle','haptics']].forEach(([id,key])=>$('#'+id).addEventListener('change',e=>{save.settings[key]=e.target.checked;persist();applySettings()}));$('#resetProgressBtn').addEventListener('click',()=>{if(confirm('Reset all local Echo Shift progress and bests?')){save=structuredClone(defaultSave);persist();applySettings();renderHome();openSettings(false);showToast('local progress reset')}});
-window.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#settingsPanel').classList.contains('open'))openSettings(false);else if(!$('#resultModal').hidden){closeResult();showScreen('home')}return}if(!$('#gameScreen').classList.contains('active')||!$('#resultModal').hidden||$('#settingsPanel').classList.contains('open'))return;const map={ArrowUp:'U',w:'U',W:'U',ArrowDown:'D',s:'D',S:'D',ArrowLeft:'L',a:'L',A:'L',ArrowRight:'R',d:'R',D:'R',z:'UNDO',Z:'UNDO',r:'RESTART',R:'RESTART'};const cmd=map[e.key];if(cmd){e.preventDefault();cmd==='UNDO'?undo():cmd==='RESTART'?restart():move(cmd)}});
-const bw=$('#boardWrap');bw.addEventListener('touchstart',e=>{const t=e.changedTouches[0];touchStart=[t.clientX,t.clientY]},{passive:true});bw.addEventListener('touchend',e=>{if(!touchStart)return;const t=e.changedTouches[0],dx=t.clientX-touchStart[0],dy=t.clientY-touchStart[1];touchStart=null;if(Math.max(Math.abs(dx),Math.abs(dy))<28)return;move(Math.abs(dx)>Math.abs(dy)?(dx>0?'R':'L'):(dy>0?'D':'U'))},{passive:true});
-applySettings();renderHome();if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+import { applyTurn, solve } from './engine.mjs';
+import { levels, pack, dailyIndex, flowIndex } from './levels.mjs';
+import { key, load, record, timeline } from './progress.mjs';
+
+const $ = selector => document.querySelector(selector);
+const all = selector => [...document.querySelectorAll(selector)];
+const glyph = { U:'↑', D:'↓', L:'←', R:'→' };
+const word = { U:'up', D:'down', L:'left', R:'right' };
+const number = n => String(n).padStart(2, '0');
+const dateKey = (d = new Date()) => [d.getFullYear(), number(d.getMonth()+1), number(d.getDate())].join('-');
+const coord = cell => 'row ' + (1 + Math.floor(cell / 5)) + ', column ' + (1 + cell % 5);
+const result = $('#resultModal');
+const settings = $('#settingsPanel');
+const board = $('#board');
+let save, mode, index, day, run, history, inputs, audio, pointer, timer, installPrompt;
+const current = () => history.at(-1);
+const cleared = () => Object.keys(save.solved).length;
+const firstOpen = () => levels.findIndex(l => !save.solved[l.id]);
+
+function persist() {
+  try {
+    localStorage.setItem(key, JSON.stringify(save));
+    $('#saveState').textContent = 'Saved locally';
+  } catch {
+    $('#saveState').textContent = 'Session only';
+  }
+}
+try {
+  const raw = localStorage.getItem(key);
+  save = load(JSON.parse(raw ?? localStorage.getItem('echo-shift-v1') ?? '{}'), raw === null);
+  persist();
+} catch {
+  save = load();
+  $('#saveState').textContent = 'Session only';
+}
+
+function toast(message) {
+  clearTimeout(timer);
+  $('#toast').textContent = message;
+  timer = setTimeout(() => { $('#toast').textContent = ''; }, 2000);
+}
+
+function feedback(frequency, ms = 8) {
+  if (save.settings.haptics) try { navigator.vibrate?.(ms); } catch { /* Optional hardware. */ }
+  if (!save.settings.sound) return;
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+    const oscillator = audio.createOscillator(), gain = audio.createGain();
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(.035, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .12);
+    oscillator.connect(gain).connect(audio.destination);
+    oscillator.start();
+    oscillator.stop(audio.currentTime + .12);
+  } catch { /* Audio may be disabled by the browser. */ }
+}
+
+function applySettings() {
+  document.body.classList.toggle('motion-off', !save.settings.motion);
+  for (const id of ['motion','sound','haptics']) $('#' + id + 'Toggle').checked = save.settings[id];
+  const options = $('#palette').options;
+  options[1].disabled = cleared() < 6;
+  options[2].disabled = cleared() < 15;
+  if ([...options].some(o => o.value === save.settings.palette && o.disabled)) save.settings.palette = 'signal';
+  document.body.dataset.palette = $('#palette').value = save.settings.palette;
+}
+
+function renderHome() {
+  const next = firstOpen();
+  const today = dateKey();
+  const best = save.daily[today];
+  const lessonCount = levels.slice(0,6).filter(l => save.solved[l.id]).length;
+  const paused = save.paused.journey;
+  $('#playBtn').firstChild.textContent = (paused?.inputs ? 'Resume shift ' + number(paused.index + 1) : next < 0 ? 'Replay Journey' : next === 0 && !save.paused.learn ?
+    'Play first puzzle' : 'Continue shift ' + number(next + 1)) + ' ';
+  $('#learnMeta').textContent = lessonCount + ' / 6 lessons';
+  $('#journeyMeta').textContent = cleared() + ' / 30 cleared';
+  $('#dailyMeta').textContent = best ? 'Best · ' + best + ' moves' : new Intl.DateTimeFormat(undefined, {month:'short', day:'numeric'}).format(new Date()) + ' · Play';
+  $('#flowMeta').textContent = save.paused.flow?.run ? 'Resume · ' + save.paused.flow.run + ' cleared' : 'Best run · ' + save.flowBest;
+  $('#statSolved').textContent = cleared();
+  $('#statMoves').textContent = save.moves;
+  $('#statBest').textContent = levels.filter(l => save.best[l.id] === l.par).length;
+}
+
+function library() {
+  const list = $('#levelPicker');
+  const next = firstOpen();
+  list.replaceChildren();
+  levels.forEach((level,i) => {
+    const button = document.createElement('button');
+    const done = save.solved[level.id];
+    button.disabled = !done && next !== i;
+    button.classList.toggle('cleared', !!done);
+    const label = done ? '✓ ' + (save.best[level.id] ?? '') : i === next ? 'Play' : 'Locked';
+    button.setAttribute('aria-label', 'Shift ' + level.id + ', ' + level.name + ', ' +
+      (done ? 'completed, best ' + (save.best[level.id] ?? 'unrecorded') : label));
+    button.textContent = number(level.id);
+    const detail = document.createElement('small');
+    detail.textContent = label;
+    button.append(detail);
+    button.onclick = () => start('journey', i);
+    list.append(button);
+  });
+  $('#levelLibrary').hidden = false;
+  list.children[Math.max(0,next)].focus({preventScroll:true});
+  $('#levelLibrary').scrollIntoView({block:'nearest'});
+}
+
+function home(focus = true) {
+  const last = mode;
+  mode = null;
+  pointer = null;
+  result.close();
+  $('#gameScreen').hidden = true;
+  $('#homeScreen').hidden = false;
+  $('#levelLibrary').hidden = true;
+  $('#toast').textContent = '';
+  renderHome();
+  window.scrollTo(0,0);
+  if (focus) $(last ? '[data-mode="' + last + '"]' : '#playBtn').focus();
+}
+
+function drawGrid(container, level) {
+  container.replaceChildren();
+  for (let i=0; i<25; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    if (level.walls.includes(i)) cell.classList.add('wall');
+    if (i === level.target) cell.classList.add('target');
+    if (i === level.ghostTarget) cell.classList.add('ghost-target');
+    container.append(cell);
+  }
+  for (const type of ['player','echo']) {
+    const piece = document.createElement('div');
+    piece.className = 'piece ' + type;
+    place(piece,level[type]);
+    container.append(piece);
+  }
+}
+
+function place(piece, cell) {
+  piece.style.setProperty('--x', cell % 5);
+  piece.style.setProperty('--y', Math.floor(cell / 5));
+}
+
+function render(note = '') {
+  const { player, echo, queue, turns, level } = current();
+  place($('.board .player'), player);
+  place($('.board .echo'), echo);
+  board.classList.toggle('overlap', player === echo);
+  const next = queue.length === 2 ? queue[0] : null;
+  $('#turnCount').textContent = turns;
+  $('#nextEcho').textContent = glyph[next] ?? '–';
+  $('#thenEcho').textContent = glyph[queue.at(-1)] ?? '–';
+  $('#undoBtn').disabled = history.length === 1;
+  $('#levelPrompt').textContent = mode === 'learn' ? level.cue : 'Match both outlines together. Even blocked moves count.';
+  const location = 'Circle ' + coord(player) + '. Diamond ' + coord(echo) + '.';
+  board.setAttribute('aria-label', '5 by 5 board. ' + location + ' Circle exit ' + coord(level.target) +
+    '. Diamond exit ' + coord(level.ghostTarget) + '. Walls at ' + (level.walls.map(coord).join('. ') || 'none'));
+  $('#announcement').textContent = note + ' Move ' + turns + '. ' + location + ' Next echo ' +
+    (word[next] ?? 'wait') + ', then ' + (word[queue.at(-1)] ?? 'wait') + '.';
+}
+
+function checkpoint() {
+  if (inputs.length <= 4096) save.paused[mode] = { index, day, run, inputs };
+  else delete save.paused[mode];
+  persist();
+}
+
+function start(kind, selected, resume = true, date = dateKey()) {
+  result.close();
+  pointer = null;
+  mode = kind;
+  day = date;
+  const paused = save.paused[mode];
+  run = mode === 'flow' ? paused?.run ?? 0 : 0;
+  index = mode === 'daily' ? dailyIndex(day) : mode === 'flow' ? flowIndex(run) : selected;
+  inputs = resume && paused?.index === index && (mode !== 'daily' || day === paused.day) ? paused.inputs : '';
+  history = timeline(index,inputs);
+  if (history.length !== inputs.length + 1) inputs = '';
+  const level = levels[index];
+  $('#homeScreen').hidden = true;
+  $('#gameScreen').hidden = false;
+  $('#levelTitle').textContent = level.name;
+  $('#levelEyebrow').textContent = mode === 'daily' ? 'Daily · ' + day : mode === 'flow' ? 'Flow · ' + (run + 1) :
+    mode + ' · ' + number(level.id) + ' / ' + (mode === 'learn' ? '06' : '30');
+  $('#par').textContent = 'Par ' + level.par;
+  $('#endRun').hidden = mode !== 'flow';
+  $('#toast').textContent = '';
+  drawGrid(board, level);
+  render();
+  checkpoint();
+  window.scrollTo(0,0);
+  $('#levelTitle').focus({preventScroll:true});
+}
+
+function nextIndex() {
+  const open = firstOpen();
+  // Replaying an out-of-order Daily clear must never bypass Journey locks.
+  if (index === levels.length - 1) return open;
+  return open === -1 || index + 1 <= open ? index + 1 : open;
+}
+
+function finish() {
+  const state = current();
+  const previous = mode === 'daily' ? save.daily[day] : save.best[state.level.id];
+  record(save,state,mode,day,run);
+  persist();
+  applySettings();
+  const graduated = mode === 'learn' && index === 5;
+  const completed = mode === 'journey' && index === levels.length - 1 && cleared() === levels.length;
+  $('#finishLabel').textContent = graduated ? 'Lessons complete' : completed ? 'Journey complete' :
+    mode === 'flow' ? 'Flow · ' + (run + 1) + ' cleared' : mode === 'daily' ? 'Daily · ' + day : 'Shift ' + number(index+1) + ' complete';
+  $('#resultTitle').textContent = state.turns === state.level.par ? 'Perfect sync.' : 'In sync.';
+  $('#resultBest').textContent = state.turns + ' moves · Par ' + state.level.par + ' · ' +
+    (!previous || previous > state.turns ? 'New best!' : 'Best ' + previous);
+  $('#nextBtn').textContent = mode === 'daily' || completed ? 'Back to modes' : mode === 'flow' ? 'Keep flowing →' :
+    graduated ? 'Start Journey →' : 'Play shift ' + number(nextIndex()+1) + ' →';
+  $('#resultHomeBtn').hidden = mode === 'daily' || completed;
+  $('#replayBtn').hidden = mode === 'flow';
+  $('#shareText').hidden = true;
+  $('#shareStatus').textContent = '';
+  result.showModal();
+  feedback(784,35);
+}
+
+function playing() { return mode && !settings.open && !result.open && !current().complete; }
+function move(dir) {
+  if (!playing()) return;
+  const prev = current(), state = applyTurn(prev,dir);
+  if (state === prev) return;
+  history.push(state);
+  inputs += dir;
+  save.moves++;
+  const blocked = prev.player === state.player;
+  render(blocked ? 'Circle blocked.' : '');
+  if (state.complete) return finish();
+  checkpoint();
+  feedback(blocked ? 160 : 392);
+}
+
+function undo() {
+  if (!playing() || history.length < 2) return;
+  history.pop();
+  inputs = inputs.slice(0,-1);
+  render('Undone.');
+  checkpoint();
+  feedback(260);
+}
+
+function restart() {
+  if (!playing()) return;
+  start(mode,index,false,day);
+  feedback(196);
+  toast('Puzzle restarted');
+}
+
+async function share() {
+  const state = current();
+  const title = mode === 'daily' ? 'Daily ' + day : 'Shift ' + number(index+1);
+  const text = 'ECHO SHIFT · ' + title + ' (Pack ' + pack + ')\n' + state.turns + ' moves · Par ' + state.level.par;
+  const url = 'https://www.popdo.xyz/';
+  if (navigator.share) {
+    try { await navigator.share({ title:'Echo Shift', text, url }); return; }
+    catch (error) { if (error.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(text + '\n' + url);
+    $('#shareStatus').textContent = 'Result copied';
+  } catch {
+    const field = $('#shareText');
+    field.hidden = false;
+    field.value = text + '\n' + url;
+    field.select();
+    $('#shareStatus').textContent = 'Select and copy your result above.';
+  }
+}
+
+$('#playBtn').onclick = () => {
+  const next = firstOpen();
+  if (save.paused.journey?.inputs) return start('journey',save.paused.journey.index);
+  start(next >= 0 && next < 6 ? 'learn' : 'journey', Math.max(0,next));
+};
+for (const button of all('[data-mode]')) button.onclick = () => {
+  const kind = button.dataset.mode;
+  if (kind === 'journey') return library();
+  const lesson = levels.slice(0,6).findIndex(l => !save.solved[l.id]);
+  start(kind, Math.max(0,lesson));
+};
+$('#closeLibrary').onclick = () => {
+  $('#levelLibrary').hidden = true;
+  $('[data-mode=journey]').focus();
+};
+for (const button of all('[data-dir]')) button.onclick = () => move(button.dataset.dir);
+$('#undoBtn').onclick = undo;
+$('#restartBtn').onclick = restart;
+$('#hintBtn').onclick = () => {
+  const path = solve(current());
+  const message = path ? 'Try moving ' + word[path[0]] + ' ' + glyph[path[0]] : 'Undo a move or restart to find a route.';
+  $('#levelPrompt').textContent = $('#announcement').textContent = message;
+};
+$('#homeBtn').onclick = $('#backBtn').onclick = $('#resultHomeBtn').onclick = () => home();
+result.oncancel = () => home();
+$('#nextBtn').onclick = () => {
+  if (mode === 'daily' || (mode === 'journey' && nextIndex() === -1)) return home();
+  if (mode === 'flow') return start('flow');
+  if (mode === 'learn' && index === 5) return start('journey',6);
+  start(mode,nextIndex());
+};
+$('#shareBtn').onclick = share;
+$('#replayBtn').onclick = () => start(mode,index,false,day);
+$('#endRun').onclick = () => {
+  if (!confirm('End this Flow run? Your best score will stay saved.')) return;
+  delete save.paused.flow;
+  persist();
+  home();
+};
+$('#settingsBtn').onclick = () => { pointer = null; settings.showModal(); };
+$('#settingsClose').onclick = () => settings.close();
+for (const id of ['sound','motion','haptics','palette']) {
+  $('#' + (id === 'palette' ? id : id + 'Toggle')).onchange = e => {
+    save.settings[id] = id === 'palette' ? e.target.value : e.target.checked;
+    applySettings();
+    persist();
+  };
+}
+$('#resetProgressBtn').onclick = () => {
+  if (!confirm('Erase all Echo Shift progress, records and settings on this device?')) return;
+  save = load();
+  try { localStorage.removeItem('echo-shift-v1'); localStorage.removeItem(key); } catch {}
+  persist();
+  applySettings();
+  settings.close();
+  home();
+  toast('Progress reset');
+};
+
+const keys = { arrowup:'U', w:'U', arrowdown:'D', s:'D', arrowleft:'L', a:'L', arrowright:'R', d:'R' };
+window.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || settings.open || result.open) return;
+  if (e.key === 'Escape') {
+    if (mode) home();
+    else if (!$('#levelLibrary').hidden) $('#closeLibrary').click();
+    return;
+  }
+  if (!playing()) return;
+  const k = e.key.toLowerCase();
+  if (!Object.hasOwn(keys,k) && k !== 'r' && k !== 'z') return;
+  e.preventDefault();
+  if (!e.repeat) k === 'r' ? restart() : k === 'z' ? undo() : move(keys[k]);
+});
+board.onpointerdown = e => {
+  if (!playing() || !e.isPrimary || e.button !== 0) return;
+  board.setPointerCapture(e.pointerId);
+  pointer = e;
+};
+board.onpointercancel = board.onlostpointercapture = () => { pointer = null; };
+board.onpointerup = e => {
+  if (pointer?.pointerId !== e.pointerId) return;
+  const x = e.clientX-pointer.clientX, y = e.clientY-pointer.clientY;
+  pointer = null;
+  if (Math.max(Math.abs(x),Math.abs(y)) >= 22) move(Math.abs(x)>Math.abs(y) ? (x>0?'R':'L') : (y>0?'D':'U'));
+};
+
+drawGrid($('#demo'), { player: 6, echo: 15, target: 9, ghostTarget: 16, walls: [2,10,12,13,19,21] });
+applySettings();
+home(false);
+window.addEventListener('pageshow', () => { if (!mode) renderHome(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !mode) renderHome(); });
+window.addEventListener('beforeinstallprompt', e => {
+  installPrompt = e;
+  $('#install').hidden = false;
+});
+$('#install').onclick = async () => {
+  await installPrompt.prompt();
+  $('#install').hidden = true;
+  installPrompt = null;
+};
+const offline = $('#offline');
+offline.textContent = 'Online play';
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js', { updateViaCache:'none' })
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => { offline.textContent = 'Offline ready'; })
+    .catch(() => { offline.textContent = 'Offline unavailable'; });
+}

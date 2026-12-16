@@ -142,7 +142,7 @@ A streak is a record, not a punishment mechanic.
 
 ### Client
 
-Use TypeScript with a lightweight web build tool. A good default is Vite with vanilla TypeScript or a small UI layer if component complexity later justifies it.
+The static release uses native JavaScript modules with no bundler. Keep the reducer independent of DOM and storage APIs.
 
 Avoid framework overhead until the game needs it.
 
@@ -252,7 +252,7 @@ No runtime backend should be required for gameplay.
 
 ### Phase 0 — Launch page
 
-Status: started.
+Status: shipped. The playable release supersedes the teaser.
 
 Deliverables:
 
