@@ -1,4 +1,4 @@
-const CACHE = 'echo-shift-release-v4';
+const CACHE = 'echo-shift-release-v5';
 const SHELL = ['/', '/app.js?v=4', '/engine.mjs', '/levels.mjs', '/progress.mjs',
   '/styles.css?v=4', '/motion.css?v=4', '/manifest.webmanifest', '/icon.svg',
   '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];

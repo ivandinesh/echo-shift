@@ -47,7 +47,9 @@ em{font-style:normal;color:var(--lime)}
 .demo-label i{flex:1;border-top:2px dotted #566576}
 .modes{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 .modes button{min-width:0;text-align:left;background:linear-gradient(130deg,#171e27,#0e1219);padding:22px;border-radius:20px;position:relative}
-.modes button:after{content:'↗';position:absolute;top:15px;right:18px;color:var(--muted);font-size:20px}
+.modes button:after,.modes button:before{content:'';position:absolute;top:21px;right:20px}
+.modes button:after{width:10px;height:10px;border-top:2px solid var(--muted);border-right:2px solid var(--muted)}
+.modes button:before{width:16px;height:2px;background:var(--muted);transform-origin:calc(100% - 1px) 1px;transform:rotate(-45deg)}
 .modes svg{color:var(--lime)}
 .modes button:nth-child(2) svg{color:var(--cyan)}
 .modes button:nth-child(3) svg{color:#ffb58c}
