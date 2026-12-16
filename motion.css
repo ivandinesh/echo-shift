@@ -1,1 +1,22 @@
-body.motion-off *{animation:none!important;transition:none!important;scroll-behavior:auto!important}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+/* Three right inputs. The echo waits for the third, then repeats the first. */
+.demo-board .player { animation: lead 5s infinite }
+.demo-board .echo { animation: follow 5s infinite }
+@keyframes lead {
+  0%,15% { transform:translate(100%,100%) }
+  20%,35% { transform:translate(200%,100%) }
+  40%,55% { transform:translate(300%,100%) }
+  60%,85% { transform:translate(400%,100%) }
+  0%,85%,100% { opacity:1 }
+  92%,96% { opacity:0 }
+  92% { transform:translate(400%,100%) }
+  96%,100% { transform:translate(100%,100%) }
+}
+@keyframes follow {
+  0%,55% { transform:translate(0,300%) }
+  60%,92% { transform:translate(100%,300%) }
+  0%,85%,100% { opacity:1 }
+  92%,96% { opacity:0 }
+  96%,100% { transform:translate(0,300%) }
+}
+.motion-off * {animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
